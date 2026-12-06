@@ -12,22 +12,56 @@ export function studyDay(now, settings) {
 
 const LEARN_AHEAD_MS = 20 * 60_000;
 
-async function newCardsIntroduced(dayKey) {
-  const counter = (await getMeta("new-introduced")) ?? {};
-  return counter[dayKey] ?? 0;
+// New cards started today, kept per device in meta "new-today": {day, used, extra: {deckId: n}, extraUsed: {deckId: n}}.
+// `used` counts against the daily limit in settings; `extra` is what "increase today's new card limit" added for a
+// deck (like anki's custom study option). A deck's extra allowance is spent before the shared one.
+async function newToday(dayKey) {
+  const t = await getMeta("new-today");
+  if (t?.day === dayKey) return t;
+  const legacy = (await getMeta("new-introduced")) ?? {}; // the format before per-deck limits
+  return { day: dayKey, used: legacy[dayKey] ?? 0, extra: {}, extraUsed: {} };
 }
 
-// Returns the study day it counted against, so an undo can take it back.
-export async function noteNewCardIntroduced(now, settings) {
+// How many more new cards a deck can start today.
+function newLeftIn(today, settings, deckId) {
+  const shared = Math.max(0, settings.new_cards_per_day - today.used);
+  return shared + Math.max(0, (today.extra[deckId] ?? 0) - (today.extraUsed[deckId] ?? 0));
+}
+
+// Returns what it counted, so an undo can take it back.
+export async function noteNewCardIntroduced(now, settings, deckId) {
   const { key } = studyDay(now, settings);
-  const counter = (await getMeta("new-introduced")) ?? {};
-  await setMeta("new-introduced", { [key]: (counter[key] ?? 0) + 1 });
-  return key;
+  const t = await newToday(key);
+  const fromExtra = (t.extraUsed[deckId] ?? 0) < (t.extra[deckId] ?? 0);
+  if (fromExtra) t.extraUsed[deckId] = (t.extraUsed[deckId] ?? 0) + 1;
+  else t.used += 1;
+  await setMeta("new-today", t);
+  return { day: key, deckId, fromExtra };
 }
 
-export async function unnoteNewCardIntroduced(dayKey) {
-  const counter = (await getMeta("new-introduced")) ?? {};
-  if (counter[dayKey]) await setMeta("new-introduced", { ...counter, [dayKey]: counter[dayKey] - 1 });
+export async function unnoteNewCardIntroduced(token) {
+  const t = await getMeta("new-today");
+  if (t?.day !== token.day) return;
+  if (token.fromExtra) t.extraUsed[token.deckId] = Math.max(0, (t.extraUsed[token.deckId] ?? 0) - 1);
+  else t.used = Math.max(0, t.used - 1);
+  await setMeta("new-today", t);
+}
+
+// Let a deck start `count` more new cards today, beyond the daily limit.
+export async function increaseNewLimit(deckId, count, now = Date.now()) {
+  const settings = await getMeta("settings");
+  const { key } = studyDay(now, settings);
+  const t = await newToday(key);
+  t.extra[deckId] = (t.extra[deckId] ?? 0) + count;
+  await setMeta("new-today", t);
+}
+
+// For the deck menu: new cards not started yet, and how many of them can be started today.
+export async function newCardSummary(deckId, now = Date.now()) {
+  const settings = await getMeta("settings");
+  const t = await newToday(studyDay(now, settings).key);
+  const waiting = (await getAll("cards")).filter((c) => c.deck_id === deckId && c.state === "new" && !c.suspended).length;
+  return { waiting, leftToday: Math.min(waiting, newLeftIn(t, settings, deckId)), dailyLimit: settings.new_cards_per_day };
 }
 
 // Review sets are for cramming: their new cards ignore the daily limit (and don't use it up), and they stay out of
@@ -57,7 +91,7 @@ export async function dueCounts(now) {
   const settings = await getMeta("settings");
   if (!settings) return {};
   const day = studyDay(now, settings);
-  const newLeft = Math.max(0, settings.new_cards_per_day - (await newCardsIntroduced(day.key)));
+  const today = await newToday(day.key);
   const reviewSets = await reviewSetIds();
   const counts = {};
   const bump = (card, kind) => {
@@ -75,8 +109,12 @@ export async function dueCounts(now) {
     const kind = buried(card) ? null : classify(card, now, day);
     if (kind) bump(card, kind);
   }
+  const shared = Math.max(0, settings.new_cards_per_day - today.used);
+  const extraLeft = (deckId) => Math.max(0, (today.extra[deckId] ?? 0) - (today.extraUsed[deckId] ?? 0));
+  const allExtra = Object.keys(today.extra).reduce((n, d) => n + extraLeft(d), 0);
   for (const [key, c] of Object.entries(counts)) {
-    if (!reviewSets.has(key.split("|")[0])) c.new = Math.min(c.new, newLeft);
+    if (key === "null") c.new = Math.min(c.new, shared + allExtra);
+    else if (!reviewSets.has(key.split("|")[0])) c.new = Math.min(c.new, newLeftIn(today, settings, key.split("|")[0]));
   }
   return counts;
 }
@@ -125,10 +163,11 @@ export async function nextCard(filter, now, excludeId = null, cachedCards = null
   if (learningNow.length) return learningNow.sort(byDue)[0];
   const reviews = cards.filter((c) => c.state === "review" && c.due < day.end);
   if (reviews.length) return reviews.sort(byDue)[0];
-  if (uncapped || (await newCardsIntroduced(day.key)) < settings.new_cards_per_day) {
-    const fresh = cards.filter((c) => c.state === "new").sort((a, b) => a.created_at - b.created_at || (a.id < b.id ? -1 : 1));
-    if (fresh.length) return fresh[0];
-  }
+  const today = await newToday(day.key);
+  const fresh = cards
+    .filter((c) => c.state === "new" && (uncapped || newLeftIn(today, settings, c.deck_id) > 0))
+    .sort((a, b) => a.created_at - b.created_at || (a.id < b.id ? -1 : 1));
+  if (fresh.length) return fresh[0];
   const learningSoon = cards.filter(
     (c) => (c.state === "learning" || c.state === "relearning") && c.due <= now + LEARN_AHEAD_MS,
   );

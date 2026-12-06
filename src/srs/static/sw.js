@@ -1,6 +1,6 @@
 // Serves the app shell from cache so the app opens offline, refreshing the cache in the background when online.
 // API calls are never cached: offline data lives in IndexedDB (see js/db.js). Bump VERSION to drop old caches.
-const VERSION = "v17";
+const VERSION = "v18";
 const CACHE = `srs-shell-${VERSION}`;
 const SHELL = [
   "/",
@@ -23,6 +23,8 @@ const SHELL = [
   "/static/js/views/templates.js",
   "/static/js/views/library.js",
   "/static/js/views/reader.js",
+  "/static/js/views/deck_menu.js",
+  "/static/js/views/stats.js",
   "/static/icons/icon-192.png",
   "/static/icons/icon-512.png",
 ];

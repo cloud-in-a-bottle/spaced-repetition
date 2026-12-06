@@ -4,6 +4,7 @@ import { formatInterval, h, mount } from "../dom.js";
 import { applyReview } from "../fsrs.js";
 import { nextCard, noteNewCardIntroduced, posLabel, unnoteNewCardIntroduced } from "../queue.js";
 import { cardElement } from "../render.js";
+import { ALL_DECKS, deckMenuButton } from "./deck_menu.js";
 import { newReview, recordReview, sync, undoReview } from "../sync.js";
 
 // Just pass/fail: FSRS works fine without Hard and Easy, and deciding between them is a distraction.
@@ -28,7 +29,7 @@ export async function studyView(deckId, pos = null) {
   // Answers update it immediately and are saved in the background, one after another.
   let cards = new Map((await getAll("cards")).map((c) => [c.id, c]));
   let saving = Promise.resolve();
-  const history = []; // answers this session, for undo: {before, reviewId, newCardDay}
+  const history = []; // answers this session, for undo: {before, reviewId, newCard}
 
   function queueSave(fn) {
     saving = saving.then(fn).catch((err) => console.error("saving a review failed", err));
@@ -53,12 +54,12 @@ export async function studyView(deckId, pos = null) {
     const before = card;
     const review = newReview(before, rating, Date.now() - shownAt);
     cards.set(before.id, { ...before, ...applyReview(before, review, settings) });
-    const entry = { before, reviewId: review.id, newCardDay: null };
+    const entry = { before, reviewId: review.id, newCard: null };
     history.push(entry);
     lastId = before.id;
     queueSave(async () => {
       await recordReview(before, rating, review.duration_ms, review);
-      if (before.state === "new" && !reviewSet) entry.newCardDay = await noteNewCardIntroduced(review.reviewed_at, settings);
+      if (before.state === "new" && !reviewSet) entry.newCard = await noteNewCardIntroduced(review.reviewed_at, settings, before.deck_id);
     });
     showNext();
   }
@@ -69,7 +70,7 @@ export async function studyView(deckId, pos = null) {
     if (!entry) return;
     await queueSave(async () => {
       await undoReview(entry.before, entry.reviewId);
-      if (entry.newCardDay) await unnoteNewCardIntroduced(entry.newCardDay);
+      if (entry.newCard) await unnoteNewCardIntroduced(entry.newCard);
     });
     cards.set(entry.before.id, entry.before);
     card = entry.before;
@@ -78,6 +79,8 @@ export async function studyView(deckId, pos = null) {
     shownAt = Date.now();
     render();
   }
+
+  const menu = () => deckMenuButton(deck ?? ALL_DECKS);
 
   const undoButton = () =>
     history.length
@@ -124,7 +127,7 @@ export async function studyView(deckId, pos = null) {
     if (!card) {
       mount(
         h("section.study", {}, h("h1", {}, title), h("p.done", {}, "All done for now 🎉"),
-          h("div.row", {}, h("a.button", { href: "#/" }, "Back to decks"), undoButton())),
+          h("div.row", {}, h("a.button", { href: "#/" }, "Back to decks"), h("span", {}, undoButton(), menu()))),
       );
       return;
     }
@@ -147,7 +150,7 @@ export async function studyView(deckId, pos = null) {
           {},
           h("span", {}, title),
           h("span.muted", {}, `${card.template_name} · ${card.state}`),
-          h("span", {}, undoButton(), h("a.muted", { href: `#/items/${card.item_id}` }, "edit")),
+          h("span", {}, undoButton(), h("a.muted", { href: `#/items/${card.item_id}` }, "edit"), menu()),
         ),
         reviewSet ? h("div.study-promote", {}, promoteControl()) : null,
         cardElement(revealed ? card.back_html : card.front_html),

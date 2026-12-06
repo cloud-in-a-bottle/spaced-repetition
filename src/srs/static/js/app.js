@@ -8,12 +8,14 @@ import { itemsView } from "./views/items.js";
 import { libraryView, textImportView } from "./views/library.js";
 import { readerView } from "./views/reader.js";
 import { settingsView } from "./views/settings.js";
+import { statsView } from "./views/stats.js";
 import { studyView } from "./views/study.js";
 import { templatesView } from "./views/templates.js";
 
 const routes = [
   [/^#?\/?$/, () => homeView()],
   [/^#\/study\/([^/]+)(?:\/([^/]+))?$/, ([deckId, pos]) => studyView(deckId === "all" ? null : deckId, pos ?? null)],
+  [/^#\/stats\/([^/]+)$/, ([deckId]) => statsView(deckId)],
   [/^#\/read$/, () => libraryView()],
   [/^#\/read\/new\/([^/]+)$/, ([courseId]) => textImportView(courseId)],
   [/^#\/read\/([^/]+)$/, ([textId]) => readerView(textId)],

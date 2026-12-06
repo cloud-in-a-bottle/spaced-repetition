@@ -1,5 +1,6 @@
 import { getAll } from "../db.js";
 import { h, mount } from "../dom.js";
+import { ALL_DECKS, deckMenuButton } from "./deck_menu.js";
 import { dueCounts, partsOfSpeech, posKey, posLabel } from "../queue.js";
 
 function countsCell(c) {
@@ -35,17 +36,21 @@ function saveExpanded(expanded) {
 export async function homeView() {
   const expanded = loadExpanded();
 
+  let latest = 0; // renders overlap (a sync and a change at once); only the newest one gets drawn
   async function render() {
+    const id = ++latest;
     const allDecks = (await getAll("decks")).sort((a, b) => a.name.localeCompare(b.name));
     const decks = allDecks.filter((d) => !d.ephemeral);
     const reviewSets = allDecks.filter((d) => d.ephemeral);
     const counts = await dueCounts(Date.now());
     const posByDeck = await partsOfSpeech();
+    if (id !== latest) return;
     // Decks with more than one part of speech list each, so you can study just the nouns, say.
     const deckRows = (d) => {
       const parts = posByDeck[d.id] ?? [];
       const link = h("a.deck-name", { href: `#/study/${d.id}` }, d.name);
-      if (parts.length < 2) return [h("li", {}, link, countsCell(counts[d.id]))];
+      const right = h("span.deck-right", {}, countsCell(counts[d.id]), deckMenuButton(d));
+      if (parts.length < 2) return [h("li", {}, link, right)];
       const open = expanded.has(d.id);
       const toggle = h(
         "button.pos-toggle",
@@ -61,7 +66,7 @@ export async function homeView() {
         },
         h("span.chevron"),
       );
-      const row = h("li", {}, h("span.deck-head", {}, toggle, link), countsCell(counts[d.id]));
+      const row = h("li", {}, h("span.deck-head", {}, toggle, link), right);
       if (!open) return [row];
       return [
         row,
@@ -70,7 +75,7 @@ export async function homeView() {
             "li.deck-pos",
             {},
             h("a.deck-name", { href: `#/study/${d.id}/${pos}` }, posLabel(pos)),
-            countsCell(counts[posKey(d.id, pos)]),
+            h("span.deck-right", {}, countsCell(counts[posKey(d.id, pos)]), h("span.deck-menu-spacer")),
           ),
         ),
       ];
@@ -87,7 +92,8 @@ export async function homeView() {
             "li",
             {},
             h("a.deck-name", { href: "#/study/all" }, h("strong", {}, "All decks")),
-            countsCell(counts[null]),
+            h("span.deck-right", {}, countsCell(counts[null]),
+              deckMenuButton(ALL_DECKS)),
           ),
           decks.flatMap(deckRows),
         ),

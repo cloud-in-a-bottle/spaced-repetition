@@ -10,6 +10,7 @@ from litestar.logging import LoggingConfig
 from srs.api.bulk_import import bulk_import
 from srs.api.decks import deck_create
 from srs.api.decks import deck_delete
+from srs.api.decks import deck_stats_show
 from srs.api.decks import deck_update
 from srs.api.decks import decks_index
 from srs.api.errors import EXCEPTION_HANDLERS
@@ -97,6 +98,7 @@ def create_app(config: Config) -> Litestar:
             deck_create,
             deck_update,
             deck_delete,
+            deck_stats_show,
             templates_index,
             template_save,
             settings_show,

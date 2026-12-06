@@ -4,16 +4,20 @@ from litestar import get
 from litestar import post
 from litestar import put
 from litestar.params import FromPath
+from litestar.params import FromQuery
 from litestar.params import JSONBody
 
 from srs.api.deps import Db
 from srs.core.decks import create_deck
 from srs.core.decks import delete_deck
 from srs.core.decks import update_deck_settings
+from srs.core.stats import DeckStats
+from srs.core.stats import deck_stats
 from srs.domain.clock import now_ms
 from srs.repo.changes import next_seq
 from srs.repo.decks import Deck
 from srs.repo.decks import list_decks
+from srs.repo.settings import load_settings
 
 
 @attr.s(auto_attribs=True, frozen=True)
@@ -48,3 +52,10 @@ def deck_update(db: Db, deck_id: FromPath[str], data: JSONBody[DeckInput]) -> De
 def deck_delete(db: Db, deck_id: FromPath[str]) -> None:
     with db.transaction() as conn:
         delete_deck(conn, deck_id, next_seq(conn), now_ms())
+
+
+@get("/decks/{deck_id:str}/stats", sync_to_thread=True)
+def deck_stats_show(db: Db, deck_id: FromPath[str], tz: FromQuery[str | None] = None) -> DeckStats:
+    """Stats for a deck ("all": every main deck). `tz` is the viewer's IANA time zone, for bucketing by day and hour."""
+    with db.transaction() as conn:
+        return deck_stats(conn, None if deck_id == "all" else deck_id, load_settings(conn), now_ms(), tz)
