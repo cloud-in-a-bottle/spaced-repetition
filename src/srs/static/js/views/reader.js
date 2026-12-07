@@ -257,16 +257,16 @@ export async function readerView(textId) {
     blockEls()[progress]?.classList.add("progress-mark");
     const pct = Math.round((100 * (progress + 1)) / reading.blocks.length);
     progressLink.replaceChildren(
-      h("a", { href: "#", onclick: (e) => { e.preventDefault(); jumpToProgress(); } }, "Jump to where you left off"),
+      h("a", { href: "#", onclick: (e) => { e.preventDefault(); jumpToProgress(); } }, "Back to where you left off"),
       h("span.muted", {}, ` · line ${progress + 1} of ${reading.blocks.length} (${pct}%) · `),
       h("button.link", { onclick: () => saveProgress(0, true), title: "Move your place back to the start" }, "start over"),
     );
   }
 
-  function jumpToProgress() {
+  function jumpToProgress(smooth = true) {
     const el = blockEls()[progress];
     if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.scrollIntoView({ behavior: smooth ? "smooth" : "instant", block: "center" });
     el.classList.add("flash");
     setTimeout(() => el.classList.remove("flash"), 1500);
   }
@@ -525,6 +525,8 @@ export async function readerView(textId) {
   );
   renderStats();
   renderProgress();
+  // open where you left off (unless that's the first line)
+  if (progress) requestAnimationFrame(() => jumpToProgress(false));
 
   return () => {
     document.removeEventListener("keydown", onKey);

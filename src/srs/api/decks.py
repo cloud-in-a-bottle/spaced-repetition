@@ -49,9 +49,10 @@ def deck_update(db: Db, deck_id: FromPath[str], data: JSONBody[DeckInput]) -> De
 
 
 @delete("/decks/{deck_id:str}", sync_to_thread=True)
-def deck_delete(db: Db, deck_id: FromPath[str]) -> None:
+def deck_delete(db: Db, deck_id: FromPath[str], with_items: FromQuery[bool] = False) -> None:
+    """Deleting a main deck that still has items needs `with_items=true` (its items and cards go too)."""
     with db.transaction() as conn:
-        delete_deck(conn, deck_id, next_seq(conn), now_ms())
+        delete_deck(conn, deck_id, next_seq(conn), now_ms(), with_items=with_items)
 
 
 @get("/decks/{deck_id:str}/stats", sync_to_thread=True)

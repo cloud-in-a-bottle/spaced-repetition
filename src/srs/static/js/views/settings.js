@@ -1,3 +1,4 @@
+import { deleteDeckDialog } from "./deck_menu.js";
 import { api } from "../api.js";
 import { getAll, getMeta } from "../db.js";
 import { h, mount } from "../dom.js";
@@ -41,10 +42,6 @@ export async function settingsView() {
       }
     };
     const main = decks.filter((d) => !d.ephemeral);
-    const deleteMessage = (d) =>
-      d.ephemeral
-        ? `Delete the review set ${d.name} and all its items? Anything you added to a main deck stays there.`
-        : `Delete ${d.name}?`;
     // "Add to main deck" target for a review set; blank = the main deck with most items in the word's language
     const promoteSelect = (d) =>
       h("select", { onchange: (e) => run(() => api("PUT", `/decks/${d.id}`, { name: d.name, promote_to: e.target.value || null })) },
@@ -55,7 +52,7 @@ export async function settingsView() {
         const name = prompt("Rename deck", d.name);
         if (name) run(() => api("PUT", `/decks/${d.id}`, { name, promote_to: d.promote_to }));
       } }, "rename"),
-      h("button.link", { onclick: () => confirm(deleteMessage(d)) && run(() => api("DELETE", `/decks/${d.id}`)) }, "delete"),
+      h("button.link", { onclick: () => deleteDeckDialog(d, () => settingsView()) }, "delete"),
       d.ephemeral ? promoteSelect(d) : null);
     const reviewSets = decks.filter((d) => d.ephemeral);
     return h("section", {},

@@ -66,17 +66,33 @@ def update_deck_settings(conn: sqlite3.Connection, deck_id: str, name: str, prom
     return deck
 
 
-def delete_deck(conn: sqlite3.Connection, deck_id: str, seq: int, now: int) -> None:
-    """Main decks must be emptied first. A review set is meant to be thrown away, so its items go with it (copies
-    already added to a main deck stay)."""
+def delete_deck(conn: sqlite3.Connection, deck_id: str, seq: int, now: int, with_items: bool = False) -> int:
+    """Delete a deck. A review set is meant to be thrown away, so its items go with it (copies already added to a main
+    deck stay). A main deck's items (and their cards) go only when asked for with `with_items`; it refuses when forms
+    in other decks inflect its words, and you can't delete your last main deck. Returns how many items went."""
     deck = get_deck(conn, deck_id)
-    if deck.ephemeral:
-        items = items_in_deck(conn, deck_id)
-        for item in sorted(items, key=lambda i: i.kind != ItemKind.FORM):  # forms before their lexemes
-            delete_item(conn, item.id, seq, now)
-    elif conn.execute("SELECT 1 FROM items WHERE deck_id = ? AND deleted = 0", (deck_id,)).fetchone():
-        raise InvalidRequest("deck isn't empty; move or delete its items first")
+    items = items_in_deck(conn, deck_id)
+    if not deck.ephemeral:
+        if not [d for d in list_decks(conn) if not d.ephemeral and d.id != deck_id]:
+            raise InvalidRequest("this is your only main deck; make another one before deleting it")
+        if items and not with_items:
+            raise InvalidRequest("deck isn't empty; move or delete its items first")
+        if items:
+            outside = conn.execute(
+                "SELECT d.name, count(*) AS n FROM items f JOIN items lx ON lx.id = f.lexeme_id "
+                "JOIN decks d ON d.id = f.deck_id WHERE f.deleted = 0 AND lx.deck_id = ? AND f.deck_id != ? "
+                "AND lx.deleted = 0 GROUP BY d.name",
+                (deck_id, deck_id),
+            ).fetchall()
+            if outside:
+                where = ", ".join(f"{r['n']} in {r['name']}" for r in outside)
+                raise InvalidRequest(
+                    f"other decks have forms of this deck's words ({where}); delete or move those first"
+                )
+    for item in sorted(items, key=lambda i: i.kind != ItemKind.FORM):  # forms before their lexemes
+        delete_item(conn, item.id, seq, now)
     for d in list_decks(conn):
         if d.promote_to == deck_id:
             update_deck(conn, attr.evolve(d, promote_to=None, seq=seq))
     update_deck(conn, attr.evolve(get_deck(conn, deck_id), deleted=True, seq=seq))
+    return len(items)

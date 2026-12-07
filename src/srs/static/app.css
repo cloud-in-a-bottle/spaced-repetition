@@ -291,3 +291,5 @@ dialog.popup input { width: 100%; font: inherit; padding: 0.4rem; margin-top: 0.
 .meter { position: relative; display: inline-block; width: 7rem; height: 1.1rem; background: var(--line); border-radius: 3px; overflow: hidden; vertical-align: middle; }
 .meter-fill { position: absolute; inset: 0 auto 0 0; background: var(--viz-new); }
 .meter-label { position: relative; font-size: 0.75rem; padding-left: 0.3rem; color: #fff; text-shadow: 0 0 2px #0008; }
+.deck-menu-item.danger { color: var(--again); }
+button.danger-solid { background: var(--again); border-color: var(--again); color: #fff; }

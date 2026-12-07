@@ -107,7 +107,10 @@ def changes_since(conn: sqlite3.Connection, cursor: int) -> Changes:
             skill=r["template_skill"],
             template_name=r["template_name"],
             pos=r["item_pos"],
-            main_deck_id=_main_deck_of(conn, r["item_id"], twins) if r["item_ephemeral"] else None,
+            # deleted cards (eg of a deleted review set) have no live item to look a twin up from
+            main_deck_id=_main_deck_of(conn, r["item_id"], twins)
+            if r["item_ephemeral"] and not r["deleted"]
+            else None,
         )
         for r in rows
     ]

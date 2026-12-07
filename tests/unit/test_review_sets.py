@@ -92,6 +92,8 @@ def test_deleting_a_review_set_keeps_promoted_copies(client: TestClient, deck_id
     assert [d["id"] for d in client.get("/api/decks").json()] == [deck_id]
     assert _known_lemmas(client, ["zarpar", "navío"]) == {"zarpar": ["zarpar"], "navío": []}
     assert client.get("/api/items", params={"deck_id": rs}).json() == []
+    # a fresh sync carries the deleted cards as tombstones (it used to fail looking up their main-deck twins)
+    assert all(c["deleted"] for c in sync(client)["cards"] if c["deck_id"] == rs)
 
 
 def test_main_deck_items_cant_build_on_review_set_lexemes(client: TestClient, deck_id: str) -> None:  # type: ignore[type-arg]
