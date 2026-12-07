@@ -2,6 +2,7 @@ from litestar.testing import TestClient
 
 from srs.domain.clock import now_ms
 from tests.unit.helpers import DAY_MS
+from tests.unit.helpers import add_form
 from tests.unit.helpers import add_lexeme
 from tests.unit.helpers import sync
 
@@ -46,8 +47,6 @@ def test_deck_stats_classifies_reviews_and_counts_cards(client: TestClient, deck
 
 
 def test_deleting_decks(client: TestClient, deck_id: str) -> None:  # type: ignore[type-arg]
-    from tests.unit.helpers import add_form
-
     assert client.delete(f"/api/decks/{deck_id}").status_code == 400  # the only main deck
     other = client.post("/api/decks", json={"name": "Conjugation"}).json()["id"]
     lx = add_lexeme(client, deck_id, "hablar", "to speak")
