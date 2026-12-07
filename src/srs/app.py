@@ -8,8 +8,12 @@ from litestar.di import Provide
 from litestar.logging import LoggingConfig
 
 from srs.api.bulk_import import bulk_import
+from srs.api.cards import card_flag
+from srs.api.cards import card_info
+from srs.api.cards import item_suspend
 from srs.api.decks import deck_create
 from srs.api.decks import deck_delete
+from srs.api.decks import deck_limits
 from srs.api.decks import deck_stats_show
 from srs.api.decks import deck_update
 from srs.api.decks import decks_index
@@ -43,6 +47,7 @@ from srs.api.reader import text_mark_read
 from srs.api.reader import text_progress
 from srs.api.reader import text_save
 from srs.api.schema import schema_show
+from srs.api.settings import settings_optimize
 from srs.api.settings import settings_save
 from srs.api.settings import settings_show
 from srs.api.sync import sync
@@ -99,6 +104,11 @@ def create_app(config: Config) -> Litestar:
             deck_update,
             deck_delete,
             deck_stats_show,
+            deck_limits,
+            card_flag,
+            card_info,
+            item_suspend,
+            settings_optimize,
             templates_index,
             template_save,
             settings_show,

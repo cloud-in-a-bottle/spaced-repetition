@@ -61,3 +61,42 @@ def test_deleting_decks(client: TestClient, deck_id: str) -> None:  # type: igno
     assert client.delete(f"/api/decks/{deck_id}", params={"with_items": "true"}).status_code == 204
     assert [d["id"] for d in client.get("/api/decks").json()] == [spare]
     assert all(c["deleted"] for c in sync(client)["cards"] if c["item_id"] == lx["id"])
+
+
+def test_card_controls_and_deck_limits(client: TestClient, deck_id: str) -> None:  # type: ignore[type-arg]
+    lx = add_lexeme(client, deck_id, "hablar", "to speak")
+    cards = [c for c in sync(client)["cards"] if c["item_id"] == lx["id"]]
+    card = cards[0]
+    assert card["flag"] == 0
+    assert client.put(f"/api/cards/{card['id']}/flag", json={"flag": 2}).status_code == 200
+    assert client.put(f"/api/cards/{card['id']}/flag", json={"flag": 9}).status_code == 400
+    t = now_ms() - 2 * DAY_MS
+    sync(
+        client,
+        0,
+        [
+            {"id": "a", "card_id": card["id"], "rating": 3, "reviewed_at": t, "duration_ms": 1000},
+            {"id": "b", "card_id": card["id"], "rating": 3, "reviewed_at": t + 600_000, "duration_ms": 1000},
+        ],
+    )
+    info = client.get(f"/api/cards/{card['id']}/info").json()
+    assert [r["state"] for r in info["reviews"]] == ["learning", "new"]  # newest first
+    assert info["reviews"][0]["interval_ms"] > DAY_MS / 2
+
+    assert client.put(f"/api/items/{lx['id']}/suspended", json={"suspended": True}).status_code == 200
+    synced = {c["id"]: c for c in sync(client)["cards"]}
+    assert all(synced[c["id"]]["suspended"] for c in cards)
+    assert synced[card["id"]]["flag"] == 2
+
+    r = client.put(f"/api/decks/{deck_id}/limits", json={"new_cards_per_day": 5, "maximum_reviews_per_day": None})
+    assert r.status_code == 200 and r.json()["new_cards_per_day"] == 5
+    deck = next(d for d in sync(client)["decks"] if d["id"] == deck_id)
+    assert deck["new_cards_per_day"] == 5 and deck["maximum_reviews_per_day"] is None
+    # renaming keeps the limits
+    client.put(f"/api/decks/{deck_id}", json={"name": "Renamed"})
+    assert next(d for d in client.get("/api/decks").json() if d["id"] == deck_id)["new_cards_per_day"] == 5
+
+
+def test_optimize_needs_history(client: TestClient, deck_id: str) -> None:  # type: ignore[type-arg]
+    r = client.post("/api/settings/optimize", params={"tz": "America/Los_Angeles"})
+    assert r.status_code == 400 and "need more review history" in r.json()["detail"]

@@ -65,8 +65,10 @@ def list_items(
     query: str | None,
     limit: int | None = None,
     offset: int = 0,
+    cards: str | None = None,
 ) -> list[Item]:
-    """Newest first; `query` matches anywhere in the item's fields (lemma, gloss, notes...)."""
+    """Newest first; `query` matches anywhere in the item's fields (lemma, gloss, notes...). `cards`: "flagged" or
+    "suspended" keeps items with a card like that."""
     sql = "SELECT * FROM items WHERE deleted = 0"
     params: list[str | int] = []
     if deck_id is not None:
@@ -78,6 +80,10 @@ def list_items(
     if query:
         sql += " AND data LIKE ?"
         params.append(f"%{query}%")
+    if cards == "flagged":
+        sql += " AND id IN (SELECT item_id FROM cards WHERE flag > 0 AND deleted = 0)"
+    elif cards == "suspended":
+        sql += " AND id IN (SELECT item_id FROM cards WHERE suspended = 1 AND deleted = 0)"
     sql += " ORDER BY created_at DESC, id"
     if limit is not None:
         sql += " LIMIT ? OFFSET ?"

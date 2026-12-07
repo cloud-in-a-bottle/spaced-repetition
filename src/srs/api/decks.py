@@ -14,9 +14,12 @@ from srs.core.decks import update_deck_settings
 from srs.core.stats import DeckStats
 from srs.core.stats import deck_stats
 from srs.domain.clock import now_ms
+from srs.domain.errors import InvalidRequest
 from srs.repo.changes import next_seq
 from srs.repo.decks import Deck
+from srs.repo.decks import get_deck
 from srs.repo.decks import list_decks
+from srs.repo.decks import update_deck
 from srs.repo.settings import load_settings
 
 
@@ -46,6 +49,29 @@ def deck_create(db: Db, data: JSONBody[DeckInput]) -> Deck:
 def deck_update(db: Db, deck_id: FromPath[str], data: JSONBody[DeckInput]) -> Deck:
     with db.transaction() as conn:
         return update_deck_settings(conn, deck_id, data.name, data.promote_to, next_seq(conn))
+
+
+@attr.s(auto_attribs=True, frozen=True)
+class DeckLimitsInput:
+    # None: no limit of the deck's own (the global limits in settings still apply)
+    new_cards_per_day: int | None = None
+    maximum_reviews_per_day: int | None = None
+
+
+@put("/decks/{deck_id:str}/limits", sync_to_thread=True)
+def deck_limits(db: Db, deck_id: FromPath[str], data: JSONBody[DeckLimitsInput]) -> Deck:
+    for v in (data.new_cards_per_day, data.maximum_reviews_per_day):
+        if v is not None and not 0 <= v <= 100_000:
+            raise InvalidRequest("limits must be between 0 and 100000")
+    with db.transaction() as conn:
+        deck = attr.evolve(
+            get_deck(conn, deck_id),
+            new_cards_per_day=data.new_cards_per_day,
+            maximum_reviews_per_day=data.maximum_reviews_per_day,
+            seq=next_seq(conn),
+        )
+        update_deck(conn, deck)
+        return deck
 
 
 @delete("/decks/{deck_id:str}", sync_to_thread=True)

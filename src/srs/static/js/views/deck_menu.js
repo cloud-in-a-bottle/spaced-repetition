@@ -1,72 +1,63 @@
 import { api } from "../api.js";
-import { getAll } from "../db.js";
+import { get, getAll, getMeta } from "../db.js";
 import { h } from "../dom.js";
 import { increaseNewLimit, newCardSummary } from "../queue.js";
 import { sync } from "../sync.js";
+import { dotsIcon, menuButton, menuItem, openDialog } from "./popup.js";
 
 // A deck's options menu (the ⋯ button on the deck list and the study screen).
 
 // "All decks" has a menu too, with just the stats (new card limits are per deck).
 export const ALL_DECKS = { id: "all", name: "All decks", all: true };
 
-let openMenu = null;
-
-function closeMenu() {
-  openMenu?.remove();
-  openMenu = null;
-  document.removeEventListener("pointerdown", onOutside, true);
-  document.removeEventListener("keydown", onEscape, true);
-}
-
-function onOutside(e) {
-  if (openMenu && !openMenu.contains(e.target) && !e.target.closest?.(".deck-menu-button")) closeMenu();
-}
-
-function onEscape(e) {
-  if (e.key === "Escape") closeMenu();
-}
-
-function dotsIcon() {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 16 16");
-  svg.setAttribute("aria-hidden", "true");
-  for (const cx of [3, 8, 13]) {
-    const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-    dot.setAttribute("cx", cx);
-    dot.setAttribute("cy", 8);
-    dot.setAttribute("r", 1.6);
-    svg.append(dot);
-  }
-  return svg;
-}
-
 export function deckMenuButton(deck) {
-  const button = h("button.deck-menu-button", { title: "Deck options", "aria-haspopup": "menu", "aria-label": `${deck.name} options` }, dotsIcon());
-  button.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const wasOpen = openMenu?.dataset.deck === deck.id;
-    closeMenu();
-    if (wasOpen) return;
-    const item = (label, action, kind = "") =>
-      h(`button.deck-menu-item${kind ? `.${kind}` : ""}`, { role: "menuitem", onclick: () => { closeMenu(); action(); } }, label);
-    openMenu = h(
-      "div.deck-menu",
-      { role: "menu", "data-deck": deck.id },
-      deck.ephemeral || deck.all ? null : item("Increase today's new card limit…", () => newLimitDialog(deck)),
-      item(deck.all ? "Stats" : "Deck stats", () => (location.hash = `#/stats/${deck.id}`)),
-      deck.all ? null : item("Rename…", () => renameDeck(deck)),
-      deck.all ? null : item(deck.ephemeral ? "Delete review set…" : "Delete deck…", () => deleteDeckDialog(deck), "danger"),
-    );
-    document.body.append(openMenu);
-    const r = button.getBoundingClientRect();
-    const width = openMenu.offsetWidth;
-    openMenu.style.top = `${r.bottom + window.scrollY + 4}px`;
-    openMenu.style.left = `${Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8)) + window.scrollX}px`;
-    document.addEventListener("pointerdown", onOutside, true);
-    document.addEventListener("keydown", onEscape, true);
-    window.addEventListener("hashchange", closeMenu, { once: true });
-  });
-  return button;
+  const button = h("button.deck-menu-button", { title: "Deck options", "aria-label": `${deck.name} options` }, dotsIcon());
+  return menuButton(button, `deck:${deck.id}`, () => [
+    deck.ephemeral || deck.all ? null : menuItem("Deck options…", () => deckOptionsDialog(deck)),
+    deck.ephemeral || deck.all ? null : menuItem("Increase today's new card limit…", () => newLimitDialog(deck)),
+    menuItem(deck.all ? "Stats" : "Deck stats", () => (location.hash = `#/stats/${deck.id}`)),
+    deck.all ? null : menuItem("Rename…", () => renameDeck(deck)),
+    deck.all ? null : menuItem(deck.ephemeral ? "Delete review set…" : "Delete deck…", () => deleteDeckDialog(deck), { kind: "danger" }),
+  ]);
+}
+
+// The deck's own daily limits, within the global ones in Settings.
+async function deckOptionsDialog(deck) {
+  const settings = await getMeta("settings");
+  const current = (await get("decks", deck.id)) ?? deck;
+  const numberInput = (value) => h("input", { type: "number", min: 0, value: value ?? "", placeholder: "no limit of its own" });
+  const newInput = numberInput(current.new_cards_per_day);
+  const revInput = numberInput(current.maximum_reviews_per_day);
+  const error = h("p.error");
+  const globalRev = settings.maximum_reviews_per_day == null ? "no review limit" : `${settings.maximum_reviews_per_day} reviews`;
+  const dialog = openDialog(
+    h("form", { method: "dialog", onsubmit: save },
+      h("h2", {}, "Deck options"),
+      h("p.muted", {}, deck.name),
+      h("label.field", {}, h("span.field-label", {}, "New cards per day"), newInput),
+      h("label.field", {}, h("span.field-label", {}, "Maximum reviews per day"), revInput),
+      h("p.muted.small", {}, `Leave blank for no limit of the deck's own. The limits for all decks together still apply `,
+        `(${settings.new_cards_per_day} new cards and ${globalRev} a day; change them in `, h("a", { href: "#/settings" }, "Settings"), ")."),
+      error,
+      h("div.row.popup-actions", {},
+        h("button", { type: "button", onclick: () => dialog.close() }, "Cancel"),
+        h("button.primary", { type: "submit" }, "Save"))),
+  );
+  async function save(e) {
+    e.preventDefault();
+    const value = (input) => (input.value.trim() === "" ? null : Math.max(0, Math.floor(Number(input.value))));
+    try {
+      await api("PUT", `/decks/${encodeURIComponent(deck.id)}/limits`, {
+        new_cards_per_day: value(newInput),
+        maximum_reviews_per_day: value(revInput),
+      });
+    } catch (err) {
+      error.textContent = navigator.onLine ? err.message : "Changing deck options needs a connection.";
+      return;
+    }
+    dialog.close();
+    await afterDeckChange();
+  }
 }
 
 async function newLimitDialog(deck) {

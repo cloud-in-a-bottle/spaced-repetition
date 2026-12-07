@@ -39,7 +39,7 @@ function itemRow(item, decks) {
 export async function itemsView() {
   const deckList = (await getAll("decks")).sort((a, b) => a.name.localeCompare(b.name));
   const decks = Object.fromEntries(deckList.map((d) => [d.id, d.name]));
-  const state = { q: "", kind: "", deck: "" };
+  const state = { q: "", kind: "", deck: "", cards: "" };
   const list = h("ul.item-list");
   const more = h("div.items-more");
   let loaded = 0;
@@ -52,6 +52,7 @@ export async function itemsView() {
     if (state.q) params.set("q", state.q);
     if (state.kind) params.set("kind", state.kind);
     if (state.deck) params.set("deck_id", state.deck);
+    if (state.cards) params.set("cards", state.cards);
     more.replaceChildren(h("span.muted", {}, "Loading…"));
     try {
       const items = await api("GET", `/items?${params}`);
@@ -99,6 +100,13 @@ export async function itemsView() {
           { onchange: (e) => ((state.kind = e.target.value), load()) },
           h("option", { value: "" }, "All kinds"),
           ["lexeme", "form", "phrase", "fact"].map((k) => h("option", { value: k }, k)),
+        ),
+        h(
+          "select",
+          { onchange: (e) => ((state.cards = e.target.value), load()) },
+          h("option", { value: "" }, "Any cards"),
+          h("option", { value: "flagged" }, "Flagged"),
+          h("option", { value: "suspended" }, "Suspended"),
         ),
       ),
       list,

@@ -3,6 +3,7 @@ from datetime import UTC
 from datetime import datetime
 from datetime import timedelta
 
+import attr
 import fsrs
 
 from srs.domain.schedule import CardState
@@ -52,11 +53,40 @@ def replay(created_at: int, reviews: Sequence[Review], settings: Settings) -> Sc
     This is what makes offline sync conflict-free: devices only ever add reviews, and any device holding the same set
     of reviews computes the same schedule.
     """
+    steps = replay_steps(created_at, reviews, settings)
+    return steps[-1].after if steps else _new_schedule(created_at)
+
+
+def _new_schedule(created_at: int) -> Schedule:
+    return Schedule(
+        state=CardState.NEW,
+        step=None,
+        stability=None,
+        difficulty=None,
+        due=created_at,
+        last_review=None,
+        reps=0,
+        lapses=0,
+    )
+
+
+@attr.s(auto_attribs=True, frozen=True)
+class ReplayStep:
+    review: Review
+    # the card's state when it was answered
+    before: CardState
+    after: Schedule
+
+
+def replay_steps(created_at: int, reviews: Sequence[Review], settings: Settings) -> list[ReplayStep]:
+    """Each review in order, with the card's state before it and its schedule after (for card info)."""
     scheduler = make_scheduler(settings)
     card = fsrs.Card(card_id=_CARD_ID, due=to_datetime(created_at))
     reps = 0
     lapses = 0
+    steps = []
     for review in sort_reviews(reviews):
+        before = CardState.NEW if reps == 0 else _STATE_FROM_FSRS[card.state]
         if card.state == fsrs.State.Review and review.rating == Rating.AGAIN:
             lapses += 1
         reviewed_at = to_datetime(review.reviewed_at)
@@ -66,16 +96,18 @@ def replay(created_at: int, reviews: Sequence[Review], settings: Settings) -> Sc
             fuzzed = fuzzed_interval_days(interval, settings.maximum_interval_days, review.id)
             card.due = reviewed_at + timedelta(days=fuzzed)
         reps += 1
-    return Schedule(
-        state=CardState.NEW if reps == 0 else _STATE_FROM_FSRS[card.state],
-        step=card.step,
-        stability=card.stability,
-        difficulty=card.difficulty,
-        due=to_ms(card.due),
-        last_review=None if card.last_review is None else to_ms(card.last_review),
-        reps=reps,
-        lapses=lapses,
-    )
+        after = Schedule(
+            state=_STATE_FROM_FSRS[card.state],
+            step=card.step,
+            stability=card.stability,
+            difficulty=card.difficulty,
+            due=to_ms(card.due),
+            last_review=None if card.last_review is None else to_ms(card.last_review),
+            reps=reps,
+            lapses=lapses,
+        )
+        steps.append(ReplayStep(review=review, before=before, after=after))
+    return steps
 
 
 def retrievability(schedule: Schedule, now: int, settings: Settings) -> float:

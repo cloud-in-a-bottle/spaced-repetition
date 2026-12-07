@@ -2,6 +2,7 @@ import { api } from "../api.js";
 import { getAll } from "../db.js";
 import { h, mount } from "../dom.js";
 import { sync } from "../sync.js";
+import { FLAGS, cardInfoDialog, setFlag, setSuspended } from "./card_menu.js";
 
 const LAST_LANGUAGE_KEY = "srs:last-language";
 const LAST_DECK_KEY = "srs:last-deck";
@@ -209,7 +210,34 @@ export async function itemEditorView(itemId) {
     if (note) note.textContent = text;
   }
 
+  // Each card's state, with suspend / flag / info (the way to undo a suspension or clear a flag).
+  const cardStatus = h("div.card-status");
+  async function renderCardStatus() {
+    if (!existing) return;
+    const deckNames = new Map(decks.map((d) => [d.id, d.name]));
+    const cards = (await getAll("cards")).filter((c) => c.item_id === existing.id && !c.deleted)
+      .sort((a, b) => a.template_name.localeCompare(b.template_name));
+    if (!cards.length) {
+      cardStatus.replaceChildren();
+      return;
+    }
+    const status = (c) => (c.suspended ? "suspended" : c.state === "new" ? "new" : `${c.state} · due ${new Date(c.due).toLocaleDateString()}`);
+    cardStatus.replaceChildren(
+      ...cards.map((c) =>
+        h("div.card-status-row", {},
+          h("div", {}, h("strong", {}, c.template_name), " ", h(`span.muted${c.suspended ? ".is-suspended" : ""}`, {}, status(c))),
+          h("div.card-status-actions", {},
+            h("select.flag-select", { "aria-label": "Flag", onchange: async (e) => { await setFlag(c, Number(e.target.value)); renderCardStatus(); } },
+              h("option", { value: 0 }, "no flag"),
+              FLAGS.map(([f, name]) => h("option", { value: f, selected: c.flag === f }, `${name} flag`))),
+            h("button.link", { type: "button", onclick: async () => { await setSuspended([c], !c.suspended); renderCardStatus(); } },
+              c.suspended ? "unsuspend" : "suspend"),
+            h("button.link", { type: "button", onclick: () => cardInfoDialog(c, deckNames.get(c.deck_id)) }, "info")))),
+    );
+  }
+
   function render() {
+    renderCardStatus();
     mount(
       h("form.editor", { onsubmit: save },
         h("h1", {}, existing ? `Edit ${item.kind}` : "Add item"),
@@ -227,6 +255,7 @@ export async function itemEditorView(itemId) {
         field("Tags", h("input", { value: item.tags.join(", "),
           oninput: (e) => (item.tags = e.target.value.split(",").map((t) => t.trim()).filter(Boolean)) })),
         h("fieldset", {}, h("legend", {}, "Cards"), templateChecks()),
+        existing ? cardStatus : null,
         errorBox,
         h("div.row", {},
           h("button.primary", { type: "submit" }, existing ? "Save" : "Add"),

@@ -2,8 +2,9 @@ import { api } from "../api.js";
 import { get, getAll, getMeta } from "../db.js";
 import { formatInterval, h, mount } from "../dom.js";
 import { applyReview } from "../fsrs.js";
-import { nextCard, noteNewCardIntroduced, posLabel, unnoteNewCardIntroduced } from "../queue.js";
+import { nextCard, noteAnswered, posLabel, unnoteAnswered } from "../queue.js";
 import { cardElement } from "../render.js";
+import { cardInfoDialog, cardMenuButton, flagName, setFlag, setSuspended } from "./card_menu.js";
 import { ALL_DECKS, deckMenuButton } from "./deck_menu.js";
 import { newReview, recordReview, sync, undoReview } from "../sync.js";
 
@@ -29,7 +30,9 @@ export async function studyView(deckId, pos = null) {
   // Answers update it immediately and are saved in the background, one after another.
   let cards = new Map((await getAll("cards")).map((c) => [c.id, c]));
   let saving = Promise.resolve();
-  const history = []; // answers this session, for undo: {before, reviewId, newCard}
+  // what you did this session, for undo: {type: "answer", before, reviewId, counted} or {type: "suspend", cards}
+  const history = [];
+  let grading = false;
 
   function queueSave(fn) {
     saving = saving.then(fn).catch((err) => console.error("saving a review failed", err));
@@ -49,42 +52,86 @@ export async function studyView(deckId, pos = null) {
     render();
   }
 
-  function grade(rating) {
-    if (!card || !revealed) return;
-    const before = card;
-    const review = newReview(before, rating, Date.now() - shownAt);
-    cards.set(before.id, { ...before, ...applyReview(before, review, settings) });
-    const entry = { before, reviewId: review.id, newCard: null };
-    history.push(entry);
-    lastId = before.id;
-    queueSave(async () => {
-      await recordReview(before, rating, review.duration_ms, review);
-      if (before.state === "new" && !reviewSet) entry.newCard = await noteNewCardIntroduced(review.reviewed_at, settings, before.deck_id);
-    });
-    showNext();
+  async function grade(rating) {
+    if (!card || !revealed || grading) return;
+    grading = true;
+    try {
+      const before = card;
+      const review = newReview(before, rating, Date.now() - shownAt);
+      cards.set(before.id, { ...before, ...applyReview(before, review, settings) });
+      // counted against today's limits before picking the next card, so the limit holds exactly
+      const counted = await noteAnswered(before, review.reviewed_at, settings);
+      history.push({ type: "answer", before, reviewId: review.id, counted });
+      lastId = before.id;
+      queueSave(() => recordReview(before, rating, review.duration_ms, review));
+      await showNext();
+    } finally {
+      grading = false;
+    }
   }
 
-  // Take back the last answer: the card goes back as it was, face down, and the review is voided.
+  // Take back the last thing you did: an answer (the card comes back face down and the review is voided) or a
+  // suspension.
   async function undo() {
     const entry = history.pop();
     if (!entry) return;
-    await queueSave(async () => {
-      await undoReview(entry.before, entry.reviewId);
-      if (entry.newCard) await unnoteNewCardIntroduced(entry.newCard);
-    });
-    cards.set(entry.before.id, entry.before);
-    card = entry.before;
-    lastId = history.length ? history[history.length - 1].before.id : null;
+    if (entry.type === "suspend") {
+      const restored = await setSuspended(entry.cards, false, { wholeItem: entry.wholeItem });
+      for (const c of restored) cards.set(c.id, c);
+      card = restored.find((c) => c.id === entry.shown) ?? restored[0];
+    } else {
+      await queueSave(async () => {
+        await undoReview(entry.before, entry.reviewId);
+        await unnoteAnswered(entry.counted);
+      });
+      cards.set(entry.before.id, entry.before);
+      card = entry.before;
+    }
+    const last = history.at(-1);
+    lastId = last?.type === "answer" ? last.before.id : null;
     revealed = false;
     shownAt = Date.now();
     render();
   }
 
+  async function suspend(wholeItem) {
+    if (!card) return;
+    const targets = wholeItem ? [...cards.values()].filter((c) => c.item_id === card.item_id && !c.deleted && !c.suspended) : [card];
+    const updated = await setSuspended(targets, true, { wholeItem });
+    for (const c of updated) cards.set(c.id, c);
+    history.push({ type: "suspend", cards: targets, wholeItem, shown: card.id });
+    toast(wholeItem ? `Suspended the item's ${targets.length} card${targets.length === 1 ? "" : "s"}` : "Card suspended");
+    await showNext();
+  }
+
+  async function flag(n) {
+    if (!card) return;
+    card = await setFlag(card, n);
+    cards.set(card.id, card);
+    render();
+  }
+
+  const showInfo = () => card && cardInfoDialog(card, deckNames.get(card.deck_id));
+
+  let toastText = null;
+  let toastTimer = null;
+  function toast(text) {
+    toastText = text;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastText = null;
+      render();
+    }, 4000);
+  }
+
+  const cardMenu = () =>
+    cardMenuButton(card, { flag, suspendCard: () => suspend(false), suspendItem: () => suspend(true), info: showInfo });
+
   const menu = () => deckMenuButton(deck ?? ALL_DECKS);
 
   const undoButton = () =>
     history.length
-      ? h("button.link.undo", { onclick: undo, title: "Undo the last answer (u)" }, "Undo", h("span.key-hint", {}, "u"))
+      ? h("button.link.undo", { onclick: undo, title: "Undo (u)" }, "Undo", h("span.key-hint", {}, "u"))
       : null;
 
   // Review-set cards can be copied into a main deck; the card stays in the set either way.
@@ -127,7 +174,8 @@ export async function studyView(deckId, pos = null) {
     if (!card) {
       mount(
         h("section.study", {}, h("h1", {}, title), h("p.done", {}, "All done for now 🎉"),
-          h("div.row", {}, h("a.button", { href: "#/" }, "Back to decks"), h("span", {}, undoButton(), menu()))),
+          h("div.row", {}, h("a.button", { href: "#/" }, "Back to decks"), h("span", {}, undoButton(), menu())),
+          toastText ? h("p.study-toast", {}, toastText) : null),
       );
       return;
     }
@@ -149,9 +197,11 @@ export async function studyView(deckId, pos = null) {
           "div.study-meta",
           {},
           h("span", {}, title),
-          h("span.muted", {}, `${card.template_name} · ${card.state}`),
-          h("span", {}, undoButton(), h("a.muted", { href: `#/items/${card.item_id}` }, "edit"), menu()),
+          h("span.muted", {}, `${card.template_name} · ${card.state}`,
+            card.flag ? h(`span.flag-mark.flag-${card.flag}`, { title: `${flagName(card.flag)} flag` }) : null),
+          h("span", {}, undoButton(), h("a.muted", { href: `#/items/${card.item_id}` }, "edit"), cardMenu(), menu()),
         ),
+        toastText ? h("p.study-toast", {}, toastText, " · ", h("button.link", { onclick: undo }, "Undo")) : null,
         reviewSet ? h("div.study-promote", {}, promoteControl()) : null,
         cardElement(revealed ? card.back_html : card.front_html),
         h(
@@ -165,6 +215,7 @@ export async function studyView(deckId, pos = null) {
 
   function onKey(e) {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    if (document.querySelector("dialog[open]")) return;
     if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
       if (!revealed) reveal();
@@ -174,6 +225,12 @@ export async function studyView(deckId, pos = null) {
       undo();
     } else if (reviewSet && e.key === "a") {
       promote();
+    } else if (e.key === "@") {
+      suspend(false);
+    } else if (e.key === "!") {
+      suspend(true);
+    } else if (e.key === "i" && !e.ctrlKey && !e.metaKey) {
+      showInfo();
     } else if (revealed) {
       const rating = RATINGS.find(([, , key]) => key === e.key);
       if (rating) grade(rating[0]);

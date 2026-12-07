@@ -73,6 +73,58 @@ export async function settingsView() {
     );
   }
 
+  // Fit FSRS to your review history (anki's "Optimize"). Shows how well the new parameters would have predicted your
+  // answers before you switch.
+  function optimizerSection() {
+    const out = h("div");
+    const button = h("button", { onclick: run }, "Optimize");
+    async function run() {
+      button.disabled = true;
+      out.replaceChildren(h("p.muted", {}, "Fitting to your review history…"));
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      let r;
+      try {
+        r = await api("POST", `/settings/optimize?tz=${encodeURIComponent(tz)}`, {});
+      } catch (err) {
+        out.replaceChildren(h("p.error", {}, navigator.onLine ? err.message : "Optimizing needs a connection."));
+        button.disabled = false;
+        return;
+      }
+      const pct = (x) => `${(100 * x).toFixed(2)}%`;
+      out.replaceChildren(
+        h("table.viz-table", {},
+          h("thead", {}, h("tr", {}, h("th", {}), h("th.num", {}, "Log loss"), h("th.num", {}, "RMSE"))),
+          h("tbody", {},
+            h("tr", {}, h("td", {}, "Current"), h("td.num", {}, r.current.log_loss.toFixed(4)), h("td.num", {}, pct(r.current.rmse))),
+            h("tr", {}, h("td", {}, "Optimized"), h("td.num", {}, r.optimized.log_loss.toFixed(4)), h("td.num", {}, pct(r.optimized.rmse))))),
+        h("p.muted.small", {}, `From ${r.reviews.toLocaleString()} reviews. Lower is better for both: how far FSRS's predictions were `,
+          "from whether you actually remembered."),
+        r.better
+          ? h("button.primary", { onclick: () => apply(r.parameters) }, "Use the optimized parameters")
+          : h("p", {}, "Your current parameters already fit as well; nothing to change."),
+      );
+      button.disabled = false;
+    }
+    async function apply(parameters) {
+      try {
+        const latest = await api("GET", "/settings");
+        await api("PUT", "/settings", { ...latest, fsrs_parameters: parameters });
+        settings.fsrs_parameters = parameters;
+        await sync();
+        out.replaceChildren(h("p", {}, "Saved. All cards were rescheduled with the new parameters."));
+      } catch (err) {
+        out.append(h("p.error", {}, `Couldn't save: ${err.message}`));
+      }
+    }
+    return h("section", {},
+      h("h2", {}, "FSRS parameters"),
+      h("p.muted", {}, "FSRS predicts when you'll forget each card. Optimizing fits its parameters to your own review history, ",
+        "like anki's Optimize button. Worth redoing every month or so."),
+      h("details.small", {}, h("summary", {}, "Current parameters"), h("code.params", {}, settings.fsrs_parameters.map((p) => p.toFixed(4)).join(", "))),
+      button,
+      out);
+  }
+
   async function dictionariesSection() {
     const section = h("section", {}, h("h2", {}, "Dictionaries"));
     let timer = null;
@@ -106,6 +158,10 @@ export async function settingsView() {
         h("h1", {}, "Settings"),
         numberField("Desired retention", settings.desired_retention, (v) => (settings.desired_retention = v), { step: 0.01, min: 0.5, max: 0.99 }),
         numberField("New cards per day", settings.new_cards_per_day, (v) => (settings.new_cards_per_day = v), { min: 0 }),
+        h("label.field", {}, h("span.field-label", {}, "Maximum reviews per day"),
+          h("input", { type: "number", min: 0, value: settings.maximum_reviews_per_day ?? "", placeholder: "no limit",
+            oninput: (e) => (settings.maximum_reviews_per_day = e.target.value.trim() === "" ? null : Number(e.target.value)) }),
+          h("span.muted.field-hint", {}, "Both limits cover all decks together; each deck can have its own too (its ⋯ menu → Deck options).")),
         numberField("Maximum interval (days)", settings.maximum_interval_days, (v) => (settings.maximum_interval_days = v), { min: 1 }),
         numberField("Next day starts at (hour)", settings.day_starts_at_hour, (v) => (settings.day_starts_at_hour = v), { min: 0, max: 23 }),
         listField("Learning steps (minutes)", settings.learning_steps_minutes, (v) => (settings.learning_steps_minutes = v), "eg 1, 10"),
@@ -113,6 +169,7 @@ export async function settingsView() {
         h("button.primary", { type: "submit" }, "Save"),
         status,
       ),
+      optimizerSection(),
       await decksSection(),
       await dictionariesSection(),
       h("section", {},

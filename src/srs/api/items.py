@@ -33,14 +33,17 @@ def items_index(
     q: FromQuery[str | None] = None,
     limit: FromQuery[int] = 100,
     offset: FromQuery[int] = 0,
+    cards: FromQuery[str | None] = None,
 ) -> list[ItemView]:
     """A page of items (newest first). Ask for one more than you show to know whether there's another page."""
     if not 1 <= limit <= 1000 or offset < 0:
         raise InvalidRequest("limit must be 1-1000 and offset >= 0")
+    if cards not in (None, "flagged", "suspended"):
+        raise InvalidRequest("cards must be flagged or suspended")
     with db.transaction() as conn:
-        items = list_items(conn, deck_id, kind, q, limit, offset)
-        cards = cards_for_items(conn, [i.id for i in items])
-    return [item_view(i, [c for c in cards if c.item_id == i.id]) for i in items]
+        items = list_items(conn, deck_id, kind, q, limit, offset, cards)
+        found = cards_for_items(conn, [i.id for i in items])
+    return [item_view(i, [c for c in found if c.item_id == i.id]) for i in items]
 
 
 @get("/items/{item_id:str}", sync_to_thread=True)

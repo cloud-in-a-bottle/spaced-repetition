@@ -19,6 +19,7 @@ class CardSummary:
     state: CardState
     due: int
     reps: int
+    flag: int
 
 
 @attr.s(auto_attribs=True, frozen=True)
@@ -61,6 +62,7 @@ def item_view(item: Item, cards: list[Card]) -> ItemView:
                 state=c.schedule.state,
                 due=c.schedule.due,
                 reps=c.schedule.reps,
+                flag=c.flag,
             )
             for c in cards
             if not c.deleted
@@ -92,6 +94,7 @@ class SyncCardView:
     last_review: int | None
     reps: int
     lapses: int
+    flag: int
 
 
 def sync_card_view(sc: SyncCard) -> SyncCardView:
@@ -120,4 +123,5 @@ def sync_card_view(sc: SyncCard) -> SyncCardView:
         last_review=s.last_review,
         reps=s.reps,
         lapses=s.lapses,
+        flag=c.flag,
     )

@@ -234,7 +234,7 @@ body.reading main { max-width: 76rem; }
 .deck-right { display: flex; align-items: center; gap: 0.3rem; }
 .deck-menu-button { border: none; background: none; color: var(--muted); padding: 0.3rem 0.4rem; line-height: 0; border-radius: 0.4rem; cursor: pointer; }
 .deck-menu-button svg { width: 1.1rem; height: 1.1rem; fill: currentColor; }
-.deck-menu-button:hover, .deck-menu-button[aria-expanded="true"] { background: var(--surface); color: var(--fg); }
+.deck-menu-button:hover { background: var(--surface); color: var(--fg); }
 .deck-menu-spacer { display: inline-block; width: 1.8rem; }
 .study-meta .deck-menu-button { margin-left: 0.2rem; padding: 0 0.3rem; vertical-align: middle; }
 .deck-menu { position: absolute; z-index: 20; min-width: 15rem; background: var(--bg); border: 1px solid var(--line); border-radius: 0.6rem; box-shadow: 0 6px 24px #0003; padding: 0.3rem; display: flex; flex-direction: column; }
@@ -293,3 +293,26 @@ dialog.popup input { width: 100%; font: inherit; padding: 0.4rem; margin-top: 0.
 .meter-label { position: relative; font-size: 0.75rem; padding-left: 0.3rem; color: #fff; text-shadow: 0 0 2px #0008; }
 .deck-menu-item.danger { color: var(--again); }
 button.danger-solid { background: var(--again); border-color: var(--again); color: #fff; }
+
+/* card menu, flags, card info */
+.card-menu-button { color: var(--muted); font-size: inherit; padding: 0 0.4rem; }
+.flag-row { display: flex; align-items: center; gap: 0.5rem; padding: 0.4rem 0.7rem 0.5rem; border-bottom: 1px solid var(--line); margin-bottom: 0.2rem; }
+.flag-row .muted { margin-right: auto; }
+.flag-swatch { width: 1.6rem; height: 1.6rem; border-radius: 50%; padding: 0; border: 2px solid transparent; }
+.flag-swatch[aria-pressed="true"] { border-color: var(--fg); box-shadow: inset 0 0 0 2px var(--bg); }
+.flag-1 { background: #e34948; } .flag-2 { background: #eb6834; } .flag-3 { background: #1baf7a; } .flag-4 { background: #2a78d6; }
+.flag-mark { display: inline-block; width: 0.65rem; height: 0.65rem; border-radius: 50%; margin-left: 0.4rem; vertical-align: 0; }
+.deck-menu-item .key-hint { float: right; margin-left: 1rem; }
+.study-toast { text-align: center; font-size: 0.85rem; color: var(--muted); margin: 0.3rem 0 0; }
+.card-info-head { display: flex; justify-content: space-between; align-items: baseline; }
+dialog.popup:has(.card-info) { width: min(40rem, calc(100vw - 2rem)); }
+.card-info-log { overflow-x: auto; margin-top: 0.8rem; }
+.card-info-log table { width: 100%; font-size: 0.82rem; }
+.card-info-log td { white-space: nowrap; }
+.rating-1 { color: var(--again); }
+.params { display: block; word-break: break-word; font-size: 0.8rem; margin: 0.4rem 0 0.8rem; color: var(--muted); }
+.card-status { margin: -0.4rem 0 1rem; }
+.card-status-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.3rem 1rem; padding: 0.45rem 0; border-bottom: 1px solid var(--line); font-size: 0.88rem; }
+.card-status-actions { display: flex; align-items: center; gap: 0.2rem; }
+.card-status .is-suspended { color: var(--hard); }
+.flag-select { font-size: 0.8rem; }

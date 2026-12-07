@@ -16,6 +16,9 @@ class Deck:
     ephemeral: bool = False
     # where a review set's "add to main deck" copies items; None picks the main deck with most items in the language
     promote_to: str | None = None
+    # daily limits of the deck's own, within the global ones (None: none)
+    new_cards_per_day: int | None = None
+    maximum_reviews_per_day: int | None = None
 
 
 def _from_row(row: sqlite3.Row) -> Deck:
@@ -27,6 +30,8 @@ def _from_row(row: sqlite3.Row) -> Deck:
         seq=row["seq"],
         ephemeral=bool(row["ephemeral"]),
         promote_to=row["promote_to"],
+        new_cards_per_day=row["new_cards_per_day"],
+        maximum_reviews_per_day=row["maximum_reviews_per_day"],
     )
 
 
@@ -52,15 +57,36 @@ def decks_changed_since(conn: sqlite3.Connection, seq: int) -> list[Deck]:
 
 def insert_deck(conn: sqlite3.Connection, deck: Deck) -> None:
     conn.execute(
-        "INSERT INTO decks (id, name, created_at, deleted, seq, ephemeral, promote_to) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (deck.id, deck.name, deck.created_at, int(deck.deleted), deck.seq, int(deck.ephemeral), deck.promote_to),
+        "INSERT INTO decks (id, name, created_at, deleted, seq, ephemeral, promote_to, new_cards_per_day, "
+        "maximum_reviews_per_day) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            deck.id,
+            deck.name,
+            deck.created_at,
+            int(deck.deleted),
+            deck.seq,
+            int(deck.ephemeral),
+            deck.promote_to,
+            deck.new_cards_per_day,
+            deck.maximum_reviews_per_day,
+        ),
     )
 
 
 def update_deck(conn: sqlite3.Connection, deck: Deck) -> None:
     conn.execute(
-        "UPDATE decks SET name = ?, deleted = ?, seq = ?, ephemeral = ?, promote_to = ? WHERE id = ?",
-        (deck.name, int(deck.deleted), deck.seq, int(deck.ephemeral), deck.promote_to, deck.id),
+        "UPDATE decks SET name = ?, deleted = ?, seq = ?, ephemeral = ?, promote_to = ?, new_cards_per_day = ?, "
+        "maximum_reviews_per_day = ? WHERE id = ?",
+        (
+            deck.name,
+            int(deck.deleted),
+            deck.seq,
+            int(deck.ephemeral),
+            deck.promote_to,
+            deck.new_cards_per_day,
+            deck.maximum_reviews_per_day,
+            deck.id,
+        ),
     )
 
 

@@ -481,6 +481,28 @@ wheels = [
 ]
 
 [[package]]
+name = "fsrs-rs-python"
+version = "0.9.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/c5/ff/c4638a0793101641a783bd59ca6ace315d70aae1973184af6aeb62a8daac/fsrs_rs_python-0.9.3.tar.gz", hash = "sha256:29394e38bf73ee4ab299bd4c062204f087394bb16df399de5d3cf8414da1df5b", size = 20641, upload-time = "2026-08-31T04:46:17.61Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/96/2c/87fb9703901142128efebfdb0e0e4e95fb8e3279b438f915e611a31d4333/fsrs_rs_python-0.9.3-cp312-cp312-macosx_10_12_x86_64.whl", hash = "sha256:003399f25a84d33c11708eb31e1e6342c6b76f005880f3e7af0cbc4b97f4cab9", size = 524923, upload-time = "2026-08-31T04:44:41.685Z" },
+    { url = "https://files.pythonhosted.org/packages/30/b0/3e8451546c66ccc1acfc3d93cc2ca3b0a45eb1ae0d4aef788e52fbd4c48e/fsrs_rs_python-0.9.3-cp312-cp312-macosx_11_0_arm64.whl", hash = "sha256:86409906cc9e9eb3780d7fd399f30aaa14f6f718a1e8842e30f339e114238e2a", size = 508169, upload-time = "2026-08-31T04:44:43.032Z" },
+    { url = "https://files.pythonhosted.org/packages/a4/75/6d24883de2540d8a7b9553dc950776ccede7289a86c35e0fb5705330858a/fsrs_rs_python-0.9.3-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:ccc62dec3be0e6f460b85b4c23c4d2c65c89ffcdf9653dbfdc7058a6b5428015", size = 566201, upload-time = "2026-08-31T04:44:44.452Z" },
+    { url = "https://files.pythonhosted.org/packages/c9/7c/a5aff55014b405c2fb72a9b212fc8528b00240897a186980f9d29489797e/fsrs_rs_python-0.9.3-cp312-cp312-manylinux_2_17_armv7l.manylinux2014_armv7l.whl", hash = "sha256:929f5ff0acaf3baa20cdccbc491118dc5fbe70eb1b02ccd6c8f0288ff3deb85e", size = 575126, upload-time = "2026-08-31T04:44:45.617Z" },
+    { url = "https://files.pythonhosted.org/packages/4c/d2/71c4a02ed5c2a9367815663c9c912e836a4dfdaf6db4012870635669459e/fsrs_rs_python-0.9.3-cp312-cp312-manylinux_2_17_i686.manylinux2014_i686.whl", hash = "sha256:e8da1dfef33f964347e8d1de6d89a9512e1c517835f5a33d52d6abd6040b1940", size = 632230, upload-time = "2026-08-31T04:44:46.577Z" },
+    { url = "https://files.pythonhosted.org/packages/e1/2d/3a3f24d0a1ca44b56a7dff78caec99a8d814d97f1859bc40acaf8bfccd8e/fsrs_rs_python-0.9.3-cp312-cp312-manylinux_2_17_ppc64le.manylinux2014_ppc64le.whl", hash = "sha256:3a58a26f2299d8ae0ffb540c4baee158f99987dd34e3484872837f657072a7a0", size = 732090, upload-time = "2026-08-31T04:44:47.665Z" },
+    { url = "https://files.pythonhosted.org/packages/79/cd/0873acb1be366d2cd58e80f47bed46fa781e1e3c17f9d8c18198693b86af/fsrs_rs_python-0.9.3-cp312-cp312-manylinux_2_17_s390x.manylinux2014_s390x.whl", hash = "sha256:83b86fd966311b4b0e5bee69bc7478857250b730693762ccaa36b0289e3ee5ce", size = 605841, upload-time = "2026-08-31T04:44:49.27Z" },
+    { url = "https://files.pythonhosted.org/packages/a5/08/04f9f137bfe8569bfe9eea4f7a77f37331e3be502dc6b01ac4a20e9295a5/fsrs_rs_python-0.9.3-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:de3fc9fd3175cfc12689e96f0063015d05cc2b6cb708a6150538e45a59c104c8", size = 576904, upload-time = "2026-08-31T04:44:50.815Z" },
+    { url = "https://files.pythonhosted.org/packages/dc/7f/4e6ce28b3d55db61ba999b3ee657b6a8f15a98b4fb8a622f96e9c7e7de7d/fsrs_rs_python-0.9.3-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:383090b6b33968c5cdecd69a1a875b64fdaaf40cfa7bf7682342c3b25e3134c7", size = 743861, upload-time = "2026-08-31T04:44:52.26Z" },
+    { url = "https://files.pythonhosted.org/packages/fa/07/c804ce62e043b3b961451aca61b77af4657847cd7b36a4da68f45a816a23/fsrs_rs_python-0.9.3-cp312-cp312-musllinux_1_2_armv7l.whl", hash = "sha256:43d8313b06e9140fb711654965dcc7c6a6777c51124d5943c5e2ef10603dacdd", size = 850943, upload-time = "2026-08-31T04:44:53.475Z" },
+    { url = "https://files.pythonhosted.org/packages/ab/76/00b38ee18cef641f5ed01f46b1ffe892837d110fddc5afbefc6a11bec48c/fsrs_rs_python-0.9.3-cp312-cp312-musllinux_1_2_i686.whl", hash = "sha256:d0615b51a24e8db92b8c415e3b81eab6fbd99a66978e791132036c4a3233e332", size = 836582, upload-time = "2026-08-31T04:44:54.568Z" },
+    { url = "https://files.pythonhosted.org/packages/d9/c5/977149e95c63b318893719888992ebf643767a626922e238766b44a785e4/fsrs_rs_python-0.9.3-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:12884e290b57e397a47b01fc862d5af2a0fb975fd4be169ac8691bbd4426fcab", size = 789880, upload-time = "2026-08-31T04:44:55.764Z" },
+    { url = "https://files.pythonhosted.org/packages/19/86/2eb041fd9239b2f4990a154abbd4fb3f2a7dc73fa9cfd2921fc2f4ad2dfa/fsrs_rs_python-0.9.3-cp312-cp312-win_amd64.whl", hash = "sha256:bbaaba54c9e31de7ff25bebbf7baf4278bd260bc83f5628e1a4c6cf1afd156dc", size = 394544, upload-time = "2026-08-31T04:44:57.011Z" },
+    { url = "https://files.pythonhosted.org/packages/b0/28/4b64393e9cc21d03a4f5066e05eff2bea5aa0562707d3e7500a5b4e735d2/fsrs_rs_python-0.9.3-cp312-cp312-win_arm64.whl", hash = "sha256:42b38ae8188fb7f89f8f912d926c2f4e77f48a41549d28829e75aec703ee79bf", size = 371892, upload-time = "2026-08-31T04:44:58.013Z" },
+]
+
+[[package]]
 name = "ftfy"
 version = "6.3.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1630,6 +1652,7 @@ dependencies = [
     { name = "anthropic" },
     { name = "attrs" },
     { name = "fsrs" },
+    { name = "fsrs-rs-python" },
     { name = "hypercorn" },
     { name = "jinja2" },
     { name = "lemminflect" },
@@ -1656,6 +1679,7 @@ requires-dist = [
     { name = "anthropic", specifier = ">=2.10.0" },
     { name = "attrs", specifier = ">=24.0" },
     { name = "fsrs", specifier = ">=6.3,<7" },
+    { name = "fsrs-rs-python", specifier = ">=0.9.3,<0.10" },
     { name = "hypercorn", specifier = ">=0.17" },
     { name = "jinja2", specifier = ">=3.1" },
     { name = "lemminflect", specifier = ">=0.2.3" },

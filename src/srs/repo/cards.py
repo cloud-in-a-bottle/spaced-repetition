@@ -19,6 +19,8 @@ class Card:
     back_html: str
     schedule: Schedule
     seq: int
+    # 0 = none, 1-4 = red, orange, green, blue
+    flag: int = 0
 
 
 def card_from_row(row: sqlite3.Row) -> Card:
@@ -42,6 +44,7 @@ def card_from_row(row: sqlite3.Row) -> Card:
             lapses=row["lapses"],
         ),
         seq=row["seq"],
+        flag=row["flag"],
     )
 
 
@@ -72,12 +75,13 @@ def upsert_card(conn: sqlite3.Connection, card: Card) -> None:
     s = card.schedule
     conn.execute(
         "INSERT INTO cards (id, item_id, template_id, created_at, suspended, deleted, front_html, back_html, state, "
-        "step, stability, difficulty, due, last_review, reps, lapses, seq) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET "
+        "step, stability, difficulty, due, last_review, reps, lapses, seq, flag) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET "
         "suspended = excluded.suspended, deleted = excluded.deleted, front_html = excluded.front_html, "
         "back_html = excluded.back_html, state = excluded.state, step = excluded.step, "
         "stability = excluded.stability, difficulty = excluded.difficulty, due = excluded.due, "
-        "last_review = excluded.last_review, reps = excluded.reps, lapses = excluded.lapses, seq = excluded.seq",
+        "last_review = excluded.last_review, reps = excluded.reps, lapses = excluded.lapses, seq = excluded.seq, "
+        "flag = excluded.flag",
         (
             card.id,
             card.item_id,
@@ -96,5 +100,6 @@ def upsert_card(conn: sqlite3.Connection, card: Card) -> None:
             s.reps,
             s.lapses,
             card.seq,
+            card.flag,
         ),
     )
